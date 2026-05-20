@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+
+{% block title %}Demander un rendez-vous - TéléMédecine{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div class="bg-secondary shadow px-4 py-5 sm:rounded-lg sm:p-6 border border-border">
+        <div class="md:grid md:grid-cols-3 md:gap-6">
+            <div class="md:col-span-1">
+                <h3 class="text-lg font-medium leading-6 text-white">Demander un rendez-vous</h3>
+                <p class="mt-1 text-sm text-muted">
+                    Le médecin recevra votre demande et devra la valider avant la consultation.
+                </p>
+            </div>
+            <div class="mt-5 md:mt-0 md:col-span-2">
+                <form action="{% url 'appointments:book' %}" method="POST">
+                    {% csrf_token %}
+                    <div class="grid grid-cols-6 gap-6">
+                        <div class="col-span-6">
+                            <label for="doctor_id" class="block text-sm font-medium text-gray-300">Médecin</label>
+                            <select id="doctor_id" name="doctor_id" class="mt-1 block w-full py-2 px-3 border border-border bg-surface text-white rounded-md shadow-sm focus:outline-none focus:ring-accent focus:border-accent sm:text-sm">
+                                {% for doctor in doctors %}
+                                    <option value="{{ doctor.id }}">Dr. {{ doctor.user.last_name }} - {{ doctor.specialty }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-span-6 sm:col-span-3">
+                            <label for="date" class="block text-sm font-medium text-gray-300">Date</label>
+                            <input type="date" name="date" id="date" required class="mt-1 block w-full shadow-sm sm:text-sm border-border bg-surface text-white rounded-md focus:ring-accent focus:border-accent">
+                        </div>
+                        <div class="col-span-6 sm:col-span-3">
+                            <label for="time" class="block text-sm font-medium text-gray-300">Heure</label>
+                            <input type="time" name="time" id="time" required class="mt-1 block w-full shadow-sm sm:text-sm border-border bg-surface text-white rounded-md focus:ring-accent focus:border-accent">
+                        </div>
+                        <div class="col-span-6">
+                            <label for="reason" class="block text-sm font-medium text-gray-300">Motif de la consultation</label>
+                            <textarea id="reason" name="reason" rows="3" class="mt-1 block w-full sm:text-sm border border-border bg-surface text-white rounded-md focus:ring-accent focus:border-accent" placeholder="Décrivez brièvement vos symptômes..."></textarea>
+                        </div>
+                    </div>
+                    <div class="mt-6 flex justify-end gap-3">
+                        <a href="{% url 'appointments:list' %}" class="py-2 px-4 border border-border rounded-md text-sm font-medium text-muted bg-surface hover:bg-surface-hover">
+                            Annuler
+                        </a>
+                        <button type="submit" class="inline-flex justify-center py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-primary bg-accent hover:opacity-90">
+                            Envoyer la demande
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,480 @@
+{% extends 'base.html' %}
+
+{% block title %}Conversation - TéléMédecine{% endblock %}
+
+{% block content %}
+<style>
+  * { box-sizing: border-box; }
+
+  .chat-page {
+    height: calc(100vh - 64px);
+    display: flex;
+    flex-direction: column;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f2744 100%);
+  }
+
+  /* Header de la conversation */
+  .chat-header {
+    padding: 1rem 1.5rem;
+    background: rgba(255,255,255,0.04);
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    backdrop-filter: blur(12px);
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-shrink: 0;
+  }
+
+  .chat-back-btn {
+    color: #64748b;
+    text-decoration: none;
+    padding: 6px;
+    border-radius: 8px;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+  }
+
+  .chat-back-btn:hover {
+    color: #94a3b8;
+    background: rgba(255,255,255,0.06);
+  }
+
+  .chat-avatar {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #3b82f6, #06b6d4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    font-weight: 700;
+    color: white;
+    box-shadow: 0 0 14px rgba(59,130,246,0.4);
+    flex-shrink: 0;
+  }
+
+  .chat-header-info h2 {
+    font-size: 1rem;
+    font-weight: 600;
+    color: #e2e8f0;
+    margin: 0;
+  }
+
+  .chat-header-info span {
+    font-size: 0.75rem;
+    color: #22d3ee;
+  }
+
+  .online-dot {
+    width: 8px;
+    height: 8px;
+    background: #22c55e;
+    border-radius: 50%;
+    display: inline-block;
+    margin-right: 4px;
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  /* Zone de messages */
+  .chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    scroll-behavior: smooth;
+  }
+
+  .chat-messages::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  .chat-messages::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .chat-messages::-webkit-scrollbar-thumb {
+    background: rgba(255,255,255,0.1);
+    border-radius: 4px;
+  }
+
+  /* Bulles de messages */
+  .msg-wrapper {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.5rem;
+    animation: msgAppear 0.25s ease-out;
+  }
+
+  @keyframes msgAppear {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .msg-wrapper.mine {
+    flex-direction: row-reverse;
+  }
+
+  .msg-mini-avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: #94a3b8;
+    flex-shrink: 0;
+  }
+
+  .msg-wrapper.mine .msg-mini-avatar {
+    background: linear-gradient(135deg, #3b82f6, #06b6d4);
+    color: white;
+  }
+
+  .msg-bubble {
+    max-width: 68%;
+    padding: 0.7rem 1rem;
+    border-radius: 18px;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    position: relative;
+    word-break: break-word;
+  }
+
+  .msg-bubble.theirs {
+    background: rgba(255,255,255,0.08);
+    color: #e2e8f0;
+    border-bottom-left-radius: 4px;
+  }
+
+  .msg-bubble.mine {
+    background: linear-gradient(135deg, #2563eb, #0891b2);
+    color: white;
+    border-bottom-right-radius: 4px;
+  }
+
+  .msg-time {
+    font-size: 0.65rem;
+    color: rgba(255,255,255,0.4);
+    margin-top: 3px;
+    text-align: right;
+  }
+
+  .msg-bubble.theirs .msg-time {
+    text-align: left;
+  }
+
+  /* Séparateur de date */
+  .date-separator {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin: 0.5rem 0;
+  }
+
+  .date-separator::before,
+  .date-separator::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: rgba(255,255,255,0.06);
+  }
+
+  .date-separator span {
+    font-size: 0.7rem;
+    color: #475569;
+    white-space: nowrap;
+  }
+
+  /* Formulaire de saisie */
+  .chat-footer {
+    padding: 1rem 1.5rem;
+    background: rgba(255,255,255,0.04);
+    border-top: 1px solid rgba(255,255,255,0.08);
+    backdrop-filter: blur(12px);
+    flex-shrink: 0;
+  }
+
+  .chat-form {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 16px;
+    padding: 0.5rem 0.75rem;
+    transition: border-color 0.2s;
+  }
+
+  .chat-form:focus-within {
+    border-color: rgba(59,130,246,0.5);
+    box-shadow: 0 0 0 3px rgba(59,130,246,0.1);
+  }
+
+  .chat-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: #e2e8f0;
+    font-size: 0.9rem;
+    resize: none;
+    max-height: 120px;
+    min-height: 36px;
+    line-height: 1.5;
+    padding: 4px 0;
+    font-family: inherit;
+  }
+
+  .chat-input::placeholder {
+    color: #475569;
+  }
+
+  .send-btn {
+    width: 38px;
+    height: 38px;
+    background: linear-gradient(135deg, #3b82f6, #06b6d4);
+    border: none;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all 0.2s;
+    box-shadow: 0 2px 8px rgba(59,130,246,0.35);
+  }
+
+  .send-btn:hover {
+    transform: scale(1.08);
+    box-shadow: 0 4px 14px rgba(59,130,246,0.5);
+  }
+
+  .send-btn:active {
+    transform: scale(0.96);
+  }
+
+  .send-btn svg {
+    width: 18px;
+    height: 18px;
+    color: white;
+  }
+
+  /* Spinner de connexion */
+  #poll-status {
+    font-size: 0.7rem;
+    color: #475569;
+    text-align: center;
+    margin-bottom: 4px;
+    height: 14px;
+  }
+</style>
+
+<div class="chat-page">
+  <!-- Header -->
+  <div class="chat-header">
+    <a href="{% url 'messaging:inbox' %}" class="chat-back-btn" title="Retour">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+      </svg>
+    </a>
+    <div class="chat-avatar">{{ other_user.username|make_list|first|upper }}</div>
+    <div class="chat-header-info">
+      <h2>
+        {% if other_user.role == 'doctor' %}Dr. {% endif %}
+        {{ other_user.get_full_name|default:other_user.username }}
+      </h2>
+      <span>
+        <span class="online-dot"></span>
+        {% if other_user.role == 'doctor' %}Médecin{% else %}Patient{% endif %}
+      </span>
+    </div>
+  </div>
+
+  <!-- Messages -->
+  <div class="chat-messages" id="chat-messages-container">
+    {% if messages %}
+      {% for msg in messages %}
+        <div class="msg-wrapper {% if msg.sender == request.user %}mine{% endif %}" data-id="{{ msg.id }}">
+          <div class="msg-mini-avatar">{{ msg.sender.username|make_list|first|upper }}</div>
+          <div>
+            <div class="msg-bubble {% if msg.sender == request.user %}mine{% else %}theirs{% endif %}">
+              {{ msg.content|linebreaksbr }}
+              <div class="msg-time">{{ msg.sent_at|date:"H:i" }}</div>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    {% else %}
+      <div id="chat-empty-state" style="text-align:center;color:#475569;padding:3rem 0;font-size:0.9rem;">
+        <svg xmlns="http://www.w3.org/2000/svg" style="width:40px;height:40px;margin:0 auto 1rem;color:#334155;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+        </svg>
+        Commencez la conversation en envoyant un message !
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- Formulaire -->
+  <div class="chat-footer">
+    <div id="poll-status"></div>
+    <form class="chat-form" id="chat-form">
+      {% csrf_token %}
+      <textarea
+        id="chat-input"
+        class="chat-input"
+        placeholder="Écrivez votre message..."
+        rows="1"
+        autocomplete="off"
+      ></textarea>
+      <button type="submit" class="send-btn" id="send-btn" title="Envoyer">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+        </svg>
+      </button>
+    </form>
+  </div>
+</div>
+
+<script>
+  const CONVERSATION_ID = {{ conversation.pk }};
+  const SEND_URL = "{% url 'messaging:send_message' conversation.pk %}";
+  const POLL_URL = "{% url 'messaging:poll' conversation.pk %}";
+  const CSRF_TOKEN = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+  const container = document.getElementById('chat-messages-container');
+  const form = document.getElementById('chat-form');
+  const input = document.getElementById('chat-input');
+  const pollStatus = document.getElementById('poll-status');
+
+  function clearEmptyState() {
+    const empty = document.getElementById('chat-empty-state');
+    if (empty) empty.remove();
+  }
+
+  // --- Scroll vers le bas ---
+  function scrollToBottom(smooth = true) {
+    container.scrollTo({ top: container.scrollHeight, behavior: smooth ? 'smooth' : 'instant' });
+  }
+  scrollToBottom(false);
+
+  // --- Obtenir le dernier ID de message affiché ---
+  function getLastMessageId() {
+    const wrappers = container.querySelectorAll('[data-id]');
+    if (wrappers.length === 0) return 0;
+    return parseInt(wrappers[wrappers.length - 1].dataset.id);
+  }
+
+  // --- Créer une bulle HTML ---
+  function createBubble(msg) {
+    const wrapper = document.createElement('div');
+    wrapper.className = `msg-wrapper ${msg.is_mine ? 'mine' : ''}`;
+    wrapper.dataset.id = msg.id;
+
+    const initials = (msg.sender_name || '?')[0].toUpperCase();
+    wrapper.innerHTML = `
+      <div class="msg-mini-avatar">${initials}</div>
+      <div>
+        <div class="msg-bubble ${msg.is_mine ? 'mine' : 'theirs'}">
+          ${escapeHtml(msg.content).replace(/\n/g, '<br>')}
+          <div class="msg-time">${msg.sent_at}</div>
+        </div>
+      </div>
+    `;
+    return wrapper;
+  }
+
+  function escapeHtml(text) {
+    const d = document.createElement('div');
+    d.textContent = text;
+    return d.innerHTML;
+  }
+
+  // --- Envoi de message ---
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const content = input.value.trim();
+    if (!content) return;
+
+    input.value = '';
+    input.style.height = 'auto';
+
+    try {
+      const resp = await fetch(SEND_URL, {
+        method: 'POST',
+        headers: {
+          'X-CSRFToken': CSRF_TOKEN,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: `content=${encodeURIComponent(content)}`,
+      });
+
+      if (resp.ok) {
+        const msg = await resp.json();
+        clearEmptyState();
+        const bubble = createBubble(msg);
+        container.appendChild(bubble);
+        scrollToBottom();
+      } else {
+        const err = await resp.json().catch(() => ({}));
+        alert(err.error || 'Impossible d\'envoyer le message.');
+        input.value = content;
+      }
+    } catch (err) {
+      console.error('Erreur envoi :', err);
+    }
+  });
+
+  // --- Auto-resize du textarea ---
+  input.addEventListener('input', () => {
+    input.style.height = 'auto';
+    input.style.height = Math.min(input.scrollHeight, 120) + 'px';
+  });
+
+  // --- Envoi avec Entrée (Shift+Entrée = nouvelle ligne) ---
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      form.dispatchEvent(new Event('submit'));
+    }
+  });
+
+  // --- Polling AJAX toutes les 3 secondes ---
+  async function pollNewMessages() {
+    const lastId = getLastMessageId();
+    try {
+      const resp = await fetch(`${POLL_URL}?last_id=${lastId}`);
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data.messages && data.messages.length > 0) {
+          let scrollNeeded = false;
+          data.messages.forEach(msg => {
+            if (!document.querySelector(`[data-id="${msg.id}"]`)) {
+              clearEmptyState();
+              const bubble = createBubble(msg);
+              container.appendChild(bubble);
+              scrollNeeded = true;
+            }
+          });
+          if (scrollNeeded) scrollToBottom();
+        }
+      }
+    } catch (err) {
+      // Silencieux en cas d'erreur réseau
+    }
+  }
+
+  setInterval(pollNewMessages, 3000);
+</script>
+{% endblock %}

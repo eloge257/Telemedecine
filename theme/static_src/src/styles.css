@@ -1,0 +1,17 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #0d0909;
+  --color-secondary: #363333;
+  --color-surface: #1a1616;
+  --color-surface-hover: #2a2626;
+  --color-border: #4a4545;
+  --color-muted: #a8a3a3;
+  --color-accent: #5eead4;
+  --color-accent-dim: #2dd4bf;
+  --color-success: #34d399;
+  --color-warning: #fbbf24;
+  --color-danger: #f87171;
+}
+
+@source "../../../**/*.{html,py,js}";

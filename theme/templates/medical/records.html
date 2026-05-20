@@ -1,0 +1,86 @@
+{% extends 'base.html' %}
+
+{% block title %}Dossier Médical - TéléMédecine{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div class="md:flex md:items-center md:justify-between mb-6">
+        <div class="flex-1 min-w-0">
+            <h2 class="text-2xl font-bold leading-7 text-gray-900 sm:text-3xl sm:truncate">
+                Dossier Médical
+            </h2>
+        </div>
+    </div>
+
+    <!-- Consultations -->
+    <h3 class="text-lg font-medium text-gray-900 mb-4 mt-8">Historique des consultations</h3>
+    <div class="bg-white shadow overflow-hidden sm:rounded-md border border-gray-200">
+        <ul role="list" class="divide-y divide-gray-200">
+            {% for record in records %}
+                <li>
+                    <div class="px-4 py-4 sm:px-6 hover:bg-gray-50">
+                        <div class="flex items-center justify-between">
+                            <p class="text-sm font-medium text-blue-600 truncate">
+                                Consultation du {{ record.created_at|date:"d M Y" }}
+                            </p>
+                            <div class="ml-2 flex-shrink-0 flex">
+                                <p class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
+                                    Complété
+                                </p>
+                            </div>
+                        </div>
+                        <div class="mt-2 sm:flex sm:justify-between">
+                            <div class="sm:flex">
+                                <p class="flex items-center text-sm text-gray-700">
+                                    <strong>Médecin :</strong> &nbsp; Dr. {{ record.doctor.user.last_name }}
+                                </p>
+                            </div>
+                        </div>
+                        <div class="mt-2 text-sm text-gray-600">
+                            <p><strong>Diagnostic :</strong> {{ record.diagnosis }}</p>
+                            <p class="mt-1"><strong>Traitement :</strong> {{ record.treatment_plan }}</p>
+                        </div>
+                    </div>
+                </li>
+            {% empty %}
+                <li class="px-4 py-8 text-center text-gray-500">
+                    Aucune consultation enregistrée.
+                </li>
+            {% endfor %}
+        </ul>
+    </div>
+
+    <!-- Ordonnances -->
+    <h3 class="text-lg font-medium text-gray-900 mb-4 mt-12">Ordonnances</h3>
+    <div class="bg-white shadow overflow-hidden sm:rounded-md border border-gray-200">
+        <ul role="list" class="divide-y divide-gray-200">
+            {% for prescription in prescriptions %}
+                <li>
+                    <div class="px-4 py-4 sm:px-6 hover:bg-gray-50">
+                        <div class="flex items-center justify-between">
+                            <p class="text-sm font-medium text-blue-600 truncate">
+                                Ordonnance émise le {{ prescription.issued_at|date:"d M Y" }}
+                            </p>
+                            {% if prescription.pdf_file %}
+                            <div class="ml-2 flex-shrink-0 flex">
+                                <a href="{{ prescription.pdf_file.url }}" target="_blank" class="px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800 hover:bg-blue-200">
+                                    Télécharger PDF
+                                </a>
+                            </div>
+                            {% endif %}
+                        </div>
+                        <div class="mt-2 text-sm text-gray-600">
+                            <p><strong>Médicaments :</strong> {{ prescription.medications }}</p>
+                            <p class="mt-1"><strong>Instructions :</strong> {{ prescription.instructions }}</p>
+                        </div>
+                    </div>
+                </li>
+            {% empty %}
+                <li class="px-4 py-8 text-center text-gray-500">
+                    Aucune ordonnance disponible.
+                </li>
+            {% endfor %}
+        </ul>
+    </div>
+</div>
+{% endblock %}

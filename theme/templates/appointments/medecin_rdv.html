@@ -1,0 +1,176 @@
+{% extends 'base.html' %}
+
+{% block title %}Demandes de rendez-vous - TéléMédecine{% endblock %}
+
+{% block content %}
+{% csrf_token %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8" id="doctor-rdv-page"
+     data-poll-url="{% url 'appointments:doctor_poll' %}"
+     data-validate-url="{% url 'appointments:validate' 0 %}"
+     data-reject-url="{% url 'appointments:reject' 0 %}"
+     data-visio-url="{% url 'appointments:visio' 0 %}"
+     data-msg-url="{% url 'messaging:start_conversation' 0 %}">
+    <div class="md:flex md:items-center md:justify-between mb-6">
+        <div class="flex-1 min-w-0">
+            <h2 class="text-2xl font-bold text-white sm:text-3xl">Demandes de rendez-vous</h2>
+            <p class="text-muted text-sm mt-1">
+                Actualisation en temps réel
+                <span id="pending-badge" class="ml-2 hidden inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-amber-900/50 text-warning border border-warning/30"></span>
+            </p>
+        </div>
+        <a href="{% url 'accounts:dashboard' %}" class="mt-4 md:mt-0 inline-flex items-center px-4 py-2 border border-border rounded-md text-sm font-medium text-muted bg-surface hover:bg-surface-hover">
+            Retour au tableau de bord
+        </a>
+    </div>
+
+    <div class="bg-secondary shadow overflow-hidden sm:rounded-lg border border-border">
+        <ul role="list" class="divide-y divide-border" id="doctor-appointments-list">
+            {% for appointment in appointments %}
+                <li class="appointment-item hover:bg-surface-hover transition-colors" data-id="{{ appointment.id }}" data-status="{{ appointment.status }}">
+                    <div class="px-4 py-4 sm:px-6">
+                        <div class="flex items-center justify-between flex-wrap gap-2">
+                            <p class="text-sm font-medium text-accent">
+                                {{ appointment.patient.user.first_name }} {{ appointment.patient.user.last_name }}
+                            </p>
+                            <span class="px-2 text-xs font-semibold rounded-full
+                                {% if appointment.status == 'confirmed' %}bg-emerald-900/50 text-success border border-success/30
+                                {% elif appointment.status == 'pending' %}bg-amber-900/50 text-warning border border-warning/30
+                                {% elif appointment.status == 'cancelled' %}bg-red-900/50 text-danger border border-danger/30
+                                {% else %}bg-surface text-muted border border-border{% endif %}">
+                                {{ appointment.get_status_display }}
+                            </span>
+                        </div>
+                        <p class="mt-2 text-sm text-muted">
+                            <strong class="text-gray-300">Date :</strong> {{ appointment.scheduled_at|date:"l d F Y à H:i" }}
+                        </p>
+                        {% if appointment.reason_for_visit %}
+                        <p class="mt-2 text-sm text-muted"><strong class="text-gray-300">Motif :</strong> {{ appointment.reason_for_visit }}</p>
+                        {% endif %}
+
+                        {% if appointment.status == 'pending' %}
+                        <div class="mt-4 flex flex-wrap gap-2">
+                            <form method="post" action="{% url 'appointments:validate' appointment.id %}">
+                                {% csrf_token %}
+                                <button type="submit" class="inline-flex items-center px-4 py-2 text-sm font-medium rounded-md text-primary bg-accent hover:opacity-90">
+                                    Valider le rendez-vous
+                                </button>
+                            </form>
+                            <form method="post" action="{% url 'appointments:reject' appointment.id %}">
+                                {% csrf_token %}
+                                <button type="submit" class="inline-flex items-center px-4 py-2 text-sm font-medium rounded-md text-danger bg-red-900/30 border border-danger/40 hover:bg-red-900/50">
+                                    Refuser
+                                </button>
+                            </form>
+                        </div>
+                        {% elif appointment.status == 'confirmed' %}
+                        <div class="mt-4 flex flex-wrap gap-3">
+                            {% if appointment.meeting_link %}
+                            <a href="{% url 'appointments:visio' appointment.id %}" class="inline-flex items-center px-4 py-2 text-sm font-medium rounded-md text-primary bg-accent hover:opacity-90">
+                                Rejoindre la visio
+                            </a>
+                            {% endif %}
+                            <a href="{% url 'messaging:start_conversation' appointment.patient.user.id %}" class="inline-flex items-center px-4 py-2 text-sm font-medium rounded-md text-white bg-surface border border-border hover:bg-surface-hover">
+                                Message
+                            </a>
+                        </div>
+                        {% endif %}
+                    </div>
+                </li>
+            {% empty %}
+                <li class="px-4 py-8 text-center text-muted" id="doctor-empty">Aucune demande pour le moment.</li>
+            {% endfor %}
+        </ul>
+    </div>
+</div>
+
+<script>
+(function() {
+  const page = document.getElementById('doctor-rdv-page');
+  const POLL_URL = page.dataset.pollUrl;
+  const tplValidate = page.dataset.validateUrl;
+  const tplReject = page.dataset.rejectUrl;
+  const tplVisio = page.dataset.visioUrl;
+  const tplMsg = page.dataset.msgUrl;
+  const CSRF = document.querySelector('[name=csrfmiddlewaretoken]')?.value
+    || document.cookie.match(/csrftoken=([^;]+)/)?.[1] || '';
+
+  function statusClass(s) {
+    if (s === 'confirmed') return 'bg-emerald-900/50 text-success border border-success/30';
+    if (s === 'pending') return 'bg-amber-900/50 text-warning border border-warning/30';
+    if (s === 'cancelled') return 'bg-red-900/50 text-danger border border-danger/30';
+    return 'bg-surface text-muted border border-border';
+  }
+
+  function renderActions(appt) {
+    if (appt.is_pending) {
+      return `
+        <div class="mt-4 flex flex-wrap gap-2">
+          <form method="post" action="${tplValidate.replace('/0/', '/' + appt.id + '/')}">
+            <input type="hidden" name="csrfmiddlewaretoken" value="${CSRF}">
+            <button type="submit" class="inline-flex items-center px-4 py-2 text-sm font-medium rounded-md text-primary bg-accent hover:opacity-90">Valider le rendez-vous</button>
+          </form>
+          <form method="post" action="${tplReject.replace('/0/', '/' + appt.id + '/')}">
+            <input type="hidden" name="csrfmiddlewaretoken" value="${CSRF}">
+            <button type="submit" class="inline-flex items-center px-4 py-2 text-sm font-medium rounded-md text-danger bg-red-900/30 border border-danger/40 hover:bg-red-900/50">Refuser</button>
+          </form>
+        </div>`;
+    }
+    if (appt.is_confirmed) {
+      let html = '<div class="mt-4 flex flex-wrap gap-3">';
+      if (appt.has_visio) {
+        html += `<a href="${tplVisio.replace('/0/', '/' + appt.id + '/')}" class="inline-flex items-center px-4 py-2 text-sm font-medium rounded-md text-primary bg-accent hover:opacity-90">Rejoindre la visio</a>`;
+      }
+      html += `<a href="${tplMsg.replace('/0/', '/' + appt.patient_user_id + '/')}" class="inline-flex items-center px-4 py-2 text-sm font-medium rounded-md text-white bg-surface border border-border hover:bg-surface-hover">Message</a>`;
+      html += '</div>';
+      return html;
+    }
+    return '';
+  }
+
+  async function poll() {
+    try {
+      const resp = await fetch(POLL_URL);
+      if (!resp.ok) return;
+      const data = await resp.json();
+      const list = document.getElementById('doctor-appointments-list');
+      const badge = document.getElementById('pending-badge');
+
+      if (data.pending_count > 0) {
+        badge.textContent = data.pending_count + ' en attente';
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+
+      if (!data.appointments.length) return;
+
+      document.getElementById('doctor-empty')?.remove();
+
+      data.appointments.forEach(appt => {
+        let li = list.querySelector(`[data-id="${appt.id}"]`);
+        if (!li) {
+          li = document.createElement('li');
+          li.className = 'appointment-item hover:bg-surface-hover transition-colors';
+          li.dataset.id = appt.id;
+          list.prepend(li);
+        }
+        li.dataset.status = appt.status;
+        li.innerHTML = `
+          <div class="px-4 py-4 sm:px-6">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <p class="text-sm font-medium text-accent">${appt.patient_name}</p>
+              <span class="px-2 text-xs font-semibold rounded-full ${statusClass(appt.status)}">${appt.status_label}</span>
+            </div>
+            <p class="mt-2 text-sm text-muted"><strong class="text-gray-300">Date :</strong> ${appt.scheduled_at}</p>
+            ${appt.reason ? `<p class="mt-2 text-sm text-muted"><strong class="text-gray-300">Motif :</strong> ${appt.reason}</p>` : ''}
+            ${renderActions(appt)}
+          </div>`;
+      });
+    } catch (e) { /* silencieux */ }
+  }
+
+  setInterval(poll, 3000);
+  poll();
+})();
+</script>
+{% endblock %}
